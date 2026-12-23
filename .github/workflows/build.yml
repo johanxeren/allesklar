@@ -1,0 +1,80 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Rust-Kern testen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  ios:
+    name: IPA bauen
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      XCODE_FLAGS: -project ios/PhotoCleaner.xcodeproj -scheme PhotoCleaner -derivedDataPath build
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: scripts/build-core.sh
+      - run: xcodegen generate --spec ios/project.yml
+
+      - name: App für das iPhone bauen
+        run: |
+          xcodebuild build $XCODE_FLAGS -quiet -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+
+      - name: IPA packen
+        run: |
+          mkdir -p ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/PhotoCleaner.app ipa/Payload/
+          cd ipa && zip -qry Allesklar-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Allesklar-unsigned
+          path: ipa/Allesklar-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Bedienung im Simulator testen
+        run: |
+          device=$(xcrun simctl list devices available --json |
+            jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+              | select(.name == "iPhone 17")] | last | .udid')
+          app=build/Build/Products/Debug-iphonesimulator/PhotoCleaner.app
+          xcodebuild build-for-testing $XCODE_FLAGS -quiet -destination "id=$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          bundle_id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          xcrun simctl privacy "$device" grant photos "$bundle_id"
+          xcodebuild test-without-building $XCODE_FLAGS -destination "id=$device" \
+            -resultBundlePath result.xcresult
+
+      - name: Bildschirmfotos sammeln
+        if: ${{ !cancelled() }}
+        run: |
+          test -d result.xcresult || exit 0
+          xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
