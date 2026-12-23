@@ -6,12 +6,17 @@ cd "$(dirname "$0")/.."
 
 export IPHONEOS_DEPLOYMENT_TARGET=17.0
 out=ios/Generated
+# The simulator runs with the architecture of the Mac.
+case "$(uname -m)" in
+  arm64) simulator_target=aarch64-apple-ios-sim ;;
+  *) simulator_target=x86_64-apple-ios ;;
+esac
 device=target/aarch64-apple-ios/release/libcleaner_core.a
-simulator=target/aarch64-apple-ios-sim/release/libcleaner_core.a
+simulator=target/$simulator_target/release/libcleaner_core.a
 
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+rustup target add aarch64-apple-ios "$simulator_target"
 cargo build --locked --release -p cleaner-core \
-  --target aarch64-apple-ios --target aarch64-apple-ios-sim
+  --target aarch64-apple-ios --target "$simulator_target"
 
 rm -rf "$out"
 mkdir -p "$out/Swift" "$out/Headers"

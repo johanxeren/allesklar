@@ -11,8 +11,6 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
-    # The Rust library is only built for Apple silicon simulators.
-    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 targets:
   PhotoCleaner:
     type: application

@@ -25,7 +25,8 @@ jobs:
 
   ios:
     name: IPA bauen
-    runs-on: macos-26
+    # GitHub's Apple silicon Macs are often fully booked, the Intel ones less so.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       XCODE_FLAGS: -project ios/PhotoCleaner.xcodeproj -scheme PhotoCleaner -derivedDataPath build
