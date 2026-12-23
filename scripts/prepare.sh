@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the Rust core for iPhone and simulator and generates the Swift
-# bindings into ios/Generated. Needs macOS with Xcode.
+# Builds the Rust core for iPhone and simulator, generates the Swift bindings
+# and creates ios/PhotoCleaner.xcodeproj. Needs macOS with Xcode and Rust.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -29,3 +29,18 @@ xcodebuild -create-xcframework \
   -library "$device" -headers "$out/Headers" \
   -library "$simulator" -headers "$out/Headers" \
   -output "$out/CleanerCore.xcframework"
+
+# The finished program is used because Homebrew compiles it for many minutes
+# on Intel Macs.
+version=2.49.1
+checksum=85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+tool=target/xcodegen-$version
+if [[ ! -d $tool ]]; then
+  mkdir -p "$tool.part"
+  curl -sSfL --retry 3 -o "$tool.zip" \
+    "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip"
+  echo "$checksum  $tool.zip" | shasum -a 256 -c -
+  unzip -qo "$tool.zip" -d "$tool.part"
+  mv "$tool.part" "$tool"
+fi
+"$tool/xcodegen/bin/xcodegen" generate --spec ios/project.yml

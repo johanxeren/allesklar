@@ -23,56 +23,52 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
-  ios:
+  # GitHub's Apple silicon Macs are often fully booked, the Intel ones less so.
+  ipa:
     name: IPA bauen
-    # GitHub's Apple silicon Macs are often fully booked, the Intel ones less so.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/build-ipa.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Allesklar-unsigned
+          path: build/Allesklar-unsigned.ipa
+          if-no-files-found: error
+
+  simulator:
+    name: Bedienung im Simulator testen
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     env:
       XCODE_FLAGS: -project ios/PhotoCleaner.xcodeproj -scheme PhotoCleaner -derivedDataPath build
     steps:
       - uses: actions/checkout@v7
-      - run: brew install xcodegen
-      - run: scripts/build-core.sh
-      - run: xcodegen generate --spec ios/project.yml
-
-      - name: App für das iPhone bauen
-        run: |
-          xcodebuild build $XCODE_FLAGS -quiet -configuration Release \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
-
-      - name: IPA packen
-        run: |
-          mkdir -p ipa/Payload
-          cp -R build/Build/Products/Release-iphoneos/PhotoCleaner.app ipa/Payload/
-          cd ipa && zip -qry Allesklar-unsigned.ipa Payload
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Allesklar-unsigned
-          path: ipa/Allesklar-unsigned.ipa
-          if-no-files-found: error
-
-      - name: Bedienung im Simulator testen
+      - run: scripts/prepare.sh
+      - name: Simulator starten
         run: |
           device=$(xcrun simctl list devices available --json |
             jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
               | select(.name == "iPhone 17")] | last | .udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: App bauen
+        run: xcodebuild build-for-testing $XCODE_FLAGS -quiet -destination "id=$DEVICE"
+      - name: Testen
+        run: |
           app=build/Build/Products/Debug-iphonesimulator/PhotoCleaner.app
-          xcodebuild build-for-testing $XCODE_FLAGS -quiet -destination "id=$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" "$app"
+          xcrun simctl bootstatus "$DEVICE"
+          xcrun simctl install "$DEVICE" "$app"
           bundle_id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
-          xcrun simctl privacy "$device" grant photos "$bundle_id"
-          xcodebuild test-without-building $XCODE_FLAGS -destination "id=$device" \
+          xcrun simctl privacy "$DEVICE" grant photos "$bundle_id"
+          xcodebuild test-without-building $XCODE_FLAGS -destination "id=$DEVICE" \
             -resultBundlePath result.xcresult
-
       - name: Bildschirmfotos sammeln
         if: ${{ !cancelled() }}
         run: |
           test -d result.xcresult || exit 0
           xcrun xcresulttool export attachments --path result.xcresult --output-path screenshots
-
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

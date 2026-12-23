@@ -3,6 +3,5 @@ build/
 ios/Generated/
 ios/*.xcodeproj/
 .DS_Store
-/ipa/
 /screenshots/
 *.xcresult

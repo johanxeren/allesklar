@@ -14,6 +14,9 @@ Artifacts** liegt `Allesklar-unsigned`. Die ZIP-Datei enthält die IPA. Sie ist
 nicht signiert und muss vor dem Installieren mit einem eigenen Zertifikat
 signiert werden, unter Windows zum Beispiel mit Sideloadly.
 
+Falls GitHub gerade keine Macs frei hat, baut [Codemagic](https://codemagic.io)
+dieselbe IPA: Repo dort hinzufügen und den Workflow „IPA bauen“ starten.
+
 Zertifikate, Profile und Passwörter gehören nicht in dieses Repo.
 
 ## Aufbau
@@ -32,10 +35,9 @@ Der Rust-Kern lässt sich überall testen, auch unter Windows:
 cargo test
 ```
 
-Die App braucht einen Mac mit Xcode und [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+Die App braucht einen Mac mit Xcode und Rust:
 
 ```
-scripts/build-core.sh
-xcodegen generate --spec ios/project.yml
+scripts/prepare.sh
 open ios/PhotoCleaner.xcodeproj
 ```

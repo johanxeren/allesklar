@@ -1,0 +1,19 @@
+# Alternative zu GitHub Actions. Startet nur von Hand, damit die Freiminuten
+# nicht bei jedem Push verbraucht werden.
+workflows:
+  ipa:
+    name: IPA bauen
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: 26.4
+    scripts:
+      - name: Rust installieren
+        script: |
+          command -v rustup || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - name: IPA bauen
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          scripts/build-ipa.sh
+    artifacts:
+      - build/Allesklar-unsigned.ipa
