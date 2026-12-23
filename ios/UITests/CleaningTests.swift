@@ -1,7 +1,7 @@
 import XCTest
 
-/// Runs against the sample photos of the simulator. Photo access has to be
-/// granted beforehand, see .github/workflows/build.yml.
+/// Runs against the sample photos of a freshly created simulator whose system
+/// language is English.
 final class CleaningTests: XCTestCase {
     @MainActor
     func testSortReviewAndDelete() throws {
@@ -9,6 +9,12 @@ final class CleaningTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
+
+        let start = app.buttons["Weiter"]
+        XCTAssert(start.waitForExistence(timeout: 30))
+        screenshot("0-Start")
+        start.tap()
+        try answerSystemAlert(with: "Allow Full Access")
 
         XCTAssert(app.navigationBars["Aufräumen"].waitForExistence(timeout: 30))
         screenshot("1-Monate")
@@ -44,17 +50,23 @@ final class CleaningTests: XCTestCase {
         screenshot("3-Prüfen")
         confirm.tap()
 
-        // The confirmation belongs to iOS, not to the app.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let alert = springboard.alerts.firstMatch
-        XCTAssert(alert.waitForExistence(timeout: 10))
-        screenshot("4-Bestätigen")
-        alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+        try answerSystemAlert(with: "Delete", screenshotName: "4-Bestätigen")
 
         XCTAssert(app.staticTexts["Nichts zu löschen"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(app.staticTexts["Bisher aufgeräumt"].waitForExistence(timeout: 10))
         screenshot("5-Fertig")
+    }
+
+    /// These alerts belong to iOS, not to the app.
+    @MainActor
+    private func answerSystemAlert(with title: String, screenshotName: String? = nil) throws {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let button = springboard.alerts.buttons[title]
+        let isShown = button.waitForExistence(timeout: 20)
+        if let screenshotName { screenshot(screenshotName) }
+        XCTAssert(isShown, springboard.alerts.debugDescription)
+        button.tap()
     }
 
     @MainActor

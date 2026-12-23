@@ -57,11 +57,7 @@ jobs:
         run: xcodebuild build-for-testing $XCODE_FLAGS -quiet -destination "id=$DEVICE"
       - name: Testen
         run: |
-          app=build/Build/Products/Debug-iphonesimulator/PhotoCleaner.app
           xcrun simctl bootstatus "$DEVICE"
-          xcrun simctl install "$DEVICE" "$app"
-          bundle_id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
-          xcrun simctl privacy "$DEVICE" grant photos "$bundle_id"
           xcodebuild test-without-building $XCODE_FLAGS -destination "id=$DEVICE" \
             -resultBundlePath result.xcresult
       - name: Bildschirmfotos sammeln
